@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CloudCampus Idea & Project Hub</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background: #0b1120; color: #e2e8f0; padding: 30px 20px; }
+        .container { max-width: 850px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 35px; }
+        header h1 { color: #38bdf8; font-size: 2.2rem; margin-bottom: 8px; }
+        header p { color: #94a3b8; }
+        .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 24px; margin-bottom: 28px; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        input, select, textarea { width: 100%; padding: 11px; margin-top: 6px; margin-bottom: 16px; background: #0f172a; border: 1px solid #475569; border-radius: 6px; color: white; font-size: 0.95rem; }
+        button.primary { background: #38bdf8; color: #0f172a; font-weight: bold; border: none; padding: 12px 22px; border-radius: 6px; cursor: pointer; font-size: 1rem; width: 100%; }
+        button.primary:hover { background: #0284c7; color: white; }
+        .idea-item { display: flex; justify-content: space-between; align-items: center; background: #0f172a; border: 1px solid #334155; padding: 18px; border-radius: 10px; margin-bottom: 14px; gap: 15px; }
+        .badge { display: inline-block; background: #1e3a8a; color: #93c5fd; font-size: 0.78rem; padding: 3px 10px; border-radius: 12px; margin-bottom: 6px; }
+        .idea-title { font-size: 1.15rem; font-weight: bold; color: #f8fafc; margin-bottom: 4px; }
+        .idea-desc { color: #cbd5e1; font-size: 0.92rem; margin-bottom: 6px; }
+        .idea-meta { color: #64748b; font-size: 0.8rem; }
+        .vote-btn { background: #1e293b; border: 1px solid #38bdf8; color: #38bdf8; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-weight: bold; min-width: 75px; text-align: center; }
+        .vote-btn:hover { background: #38bdf8; color: #0f172a; }
+        @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>CloudCampus Idea & Project Hub</h1>
+            <p>Pitch innovative tech ideas, explore student builds, and upvote your favorites.</p>
+        </header>
+
+        <div class="card">
+            <h3 style="margin-bottom: 15px; color: #38bdf8;">Submit a New Project Idea</h3>
+            <form id="ideaForm">
+                <div class="grid-2">
+                    <div>
+                        <label>Project Title</label>
+                        <input type="text" id="title" placeholder="e.g., AI Smart Traffic Controller" required>
+                    </div>
+                    <div>
+                        <label>Your Name</label>
+                        <input type="text" id="author" placeholder="e.g., Arun K" required>
+                    </div>
+                </div>
+                <label>Domain / Category</label>
+                <select id="category" required>
+                    <option value="Cloud & DevOps">Cloud & DevOps</option>
+                    <option value="Artificial Intelligence">Artificial Intelligence</option>
+                    <option value="Web & Mobile App">Web & Mobile App</option>
+                    <option value="IoT & Embedded">IoT & Embedded</option>
+                </select>
+                <label>Short Description</label>
+                <textarea id="description" rows="3" placeholder="Explain how your project works..." required></textarea>
+                <button type="submit" class="primary">Publish Idea</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3 style="margin-bottom: 15px; color: #38bdf8;">Live Leaderboard (<span id="totalCount">0</span> Ideas)</h3>
+            <div id="ideasList">Loading ideas...</div>
+        </div>
+    </div>
+
+    <script>
+        async function loadIdeas() {
+            const res = await fetch('/api/ideas');
+            const ideas = await res.json();
+            document.getElementById('totalCount').innerText = ideas.length;
+            const list = document.getElementById('ideasList');
+
+            if (ideas.length === 0) {
+                list.innerHTML = '<p style="color:#94a3b8;">No ideas submitted yet. Be the first to pitch one!</p>';
+                return;
+            }
+
+            list.innerHTML = ideas.map(item => `
+                <div class="idea-item">
+                    <div>
+                        <span class="badge">${escapeHTML(item.category)}</span>
+                        <div class="idea-title">${escapeHTML(item.title)}</div>
+                        <div class="idea-desc">${escapeHTML(item.description)}</div>
+                        <div class="idea-meta">By ${escapeHTML(item.author)} • ${item.created_at}</div>
+                    </div>
+                    <button class="vote-btn" onclick="upvote('${item.id}')">▲ ${item.votes}</button>
+                </div>
+            `).join('');
+        }
+
+        document.getElementById('ideaForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                title: document.getElementById('title').value,
+                author: document.getElementById('author').value,
+                category: document.getElementById('category').value,
+                description: document.getElementById('description').value
+            };
+
+            const res = await fetch('/api/ideas', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (res.ok) {
+                document.getElementById('ideaForm').reset();
+                loadIdeas();
+            }
+        });
+
+        async function upvote(id) {
+            await fetch(`/api/ideas/${id}/upvote`, { method: 'POST' });
+            loadIdeas();
+        }
+
+        function escapeHTML(str) {
+            return String(str).replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag]));
+        }
+
+        loadIdeas();
+    </script>
+</body>
+</html>
